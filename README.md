@@ -53,8 +53,8 @@ This is not a login system. It is a sealed file.
 
 ## Tests
 
-- Native: `node --test tests/` in Node 22 or newer (the same module runs in the
-  browser through WebCrypto).
+- Native: `node --test tests/lock.test.mjs` in Node 22 or newer (the same module
+  runs in the browser through WebCrypto).
 - Browser: open `docs/tests.html`. It checks the crypto and opens a real
   generated page in a frame, then tries a wrong and the right password.
 
