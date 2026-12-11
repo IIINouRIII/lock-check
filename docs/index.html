@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Lock Check — a page behind a password</title>
+<meta name="description" content="Write a page, choose a password, and download one HTML file that holds only ciphertext. AES-GCM 256 with a PBKDF2 key, in your browser. Works on GitHub Pages, any static host, or a USB stick." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%94%92%3C/text%3E%3C/svg%3E" />
+<link rel="canonical" href="https://iiinouriii.github.io/lock-check/" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Lock Check — a page behind a password" />
+<meta property="og:description" content="Write a page, choose a password, download one HTML file that holds only ciphertext. AES-GCM 256 in your browser. Works on GitHub Pages." />
+<meta property="og:url" content="https://iiinouriii.github.io/lock-check/" />
+<meta property="og:image" content="https://iiinouriii.github.io/lock-check/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:site_name" content="Lock Check" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://iiinouriii.github.io/lock-check/og.png" />
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f4f3fa; --panel: #fff; --line: #e2e0ee; --text: #17162a;
+    --muted: #5f5b78; --good: #0f7a4a; --bad: #b3261e; --accent: #6d28d9;
+    --accent-soft: rgba(109, 40, 217, .09);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #12111c; --panel: #1a1830; --line: #2e2b48; --text: #ece9fb; --muted: #a8a3c4; --good: #4ade9b; --bad: #ff8a80; --accent: #a78bfa; --accent-soft: rgba(167, 139, 250, .14); }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 32px 20px 80px; }
+  header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 6px; }
+  h1 { font-size: 26px; margin: 0; letter-spacing: -.01em; }
+  h1 span { color: var(--accent); }
+  h2 { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
+  .pill { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; }
+  p.sub { color: var(--muted); margin: 0 0 24px; max-width: 76ch; }
+  .grid { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr) 340px; align-items: start; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  label { display: grid; gap: 5px; font-size: 13px; color: var(--muted); margin-bottom: 14px; }
+  input, textarea { font: inherit; font-size: 15px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--text); }
+  textarea { resize: vertical; min-height: 150px; line-height: 1.55; }
+  input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
+  button { font: inherit; font-size: 15px; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--text); cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button:disabled { opacity: .55; cursor: default; }
+  .hint { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+  .error { color: var(--bad); font-size: 14px; min-height: 22px; margin: 8px 0 0; }
+  .done { margin-top: 16px; border: 1px solid color-mix(in srgb, var(--good) 45%, var(--line)); border-radius: 12px; padding: 14px 16px; }
+  .done b { font-variant-numeric: tabular-nums; }
+  .done p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+  ol.steps { margin: 0; padding-left: 20px; color: var(--muted); }
+  ol.steps li { margin: 7px 0; }
+  ol.steps b { color: var(--text); }
+  .mock { margin-top: 16px; border: 1px solid var(--line); border-radius: 12px; padding: 16px; background: color-mix(in srgb, var(--bg) 55%, var(--panel)); }
+  .mock h3 { margin: 0 0 4px; font-size: 17px; }
+  .mock p { margin: 0; color: var(--muted); font-size: 13px; }
+  .mock .bar { display: flex; gap: 8px; margin-top: 12px; }
+  .mock .field { flex: 1; border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; color: var(--muted); font-size: 13px; }
+  .mock .btn { border-radius: 8px; padding: 7px 12px; background: var(--accent); color: #fff; font-size: 13px; font-weight: 600; }
+  .warn { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 14px; color: var(--muted); font-size: 13px; }
+  .warn b { color: var(--text); }
+  footer { color: var(--muted); font-size: 13px; margin-top: 40px; }
+  footer a { color: inherit; }
+  @media (prefers-reduced-motion: reduce) { input, textarea, button { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Lock <span>Check</span></h1>
+    <span class="pill">AES-GCM 256</span>
+    <span class="pill">no server</span>
+    <span class="pill">no upload</span>
+  </header>
+  <p class="sub">Write a page, choose a password, and get one HTML file. The file holds only ciphertext: the text, the title and the links inside are unreadable until someone types the password. Host the file on GitHub Pages, any static host, or keep it on a USB stick. The password is never sent anywhere.</p>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Create the page</h2>
+      <form id="form" novalidate>
+        <label for="title">Page title
+          <input id="title" maxlength="80" placeholder="Private notes" autocomplete="off" />
+        </label>
+        <label for="body">The text
+          <textarea id="body" placeholder="Write what only you and your people should read. Empty lines start a new paragraph."></textarea>
+        </label>
+        <div class="row">
+          <label for="password">Password
+            <input id="password" type="password" autocomplete="new-password" />
+          </label>
+          <label for="repeat">Repeat the password
+            <input id="repeat" type="password" autocomplete="new-password" />
+          </label>
+        </div>
+        <p class="hint">Eight characters at least. A long sentence is stronger than a short puzzle.</p>
+        <button id="create" class="primary" type="submit">Create the locked page</button>
+        <p id="error" class="error" role="alert"></p>
+      </form>
+
+      <div id="done" class="done" hidden>
+        <b id="doneName">locked.html</b> · <span id="doneSize"></span>
+        <p>The file was downloaded. Open it, or upload it to any static host. Keep the password safe: there is no reset and no copy of it.</p>
+      </div>
+    </section>
+
+    <aside>
+      <div class="card">
+        <h2>What happens</h2>
+        <ol class="steps">
+          <li><b>Key.</b> The password goes through PBKDF2-SHA-256 with 310,000 rounds. That takes about a second and makes guessing slow.</li>
+          <li><b>Seal.</b> AES-GCM 256 encrypts the title and the text with a random salt and a random IV.</li>
+          <li><b>File.</b> You get one HTML file: the ciphertext, a password box and the small script that opens it.</li>
+        </ol>
+        <div class="warn">
+          <b>The host sees nothing.</b> The published file is ciphertext. Anyone may download it; without the password it is noise.
+          <div style="margin-top:8px"><b>Lose the password, lose the text.</b> No reset, no recovery, no copy on a server.</div>
+          <div style="margin-top:8px"><b>Use a long password.</b> An attacker can try guesses on the file offline.</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:20px">
+        <h2>The locked page</h2>
+        <div class="mock">
+          <h3>Locked page</h3>
+          <p>This page is encrypted. Type the password to read it.</p>
+          <div class="bar">
+            <div class="field">••••••••••</div>
+            <div class="btn">Unlock</div>
+          </div>
+        </div>
+        <p class="hint" style="margin-top:12px">The same file works from a disk, from GitHub Pages, or from any static host. It needs no server and no account.</p>
+      </div>
+    </aside>
+  </div>
+
+  <footer>
+    Made by <a href="https://github.com/IIINouRIII">NShik</a> · also try <a href="https://iiinouriii.github.io/contrast-check/">Contrast Check</a>, <a href="https://iiinouriii.github.io/zone-check/">Zone Check</a> and <a href="https://iiinouriii.github.io/tune-check/">Tune Check</a> · <a href="https://github.com/IIINouRIII/lock-check">source</a> · <a href="tests.html">core tests</a>
+  </footer>
+</div>
+
+<script type="module">
+import { encryptVault, buildPage } from './lock.js';
+
+const $ = (id) => document.getElementById(id);
+
+function fail(text) {
+  $('error').textContent = text;
+  return false;
+}
+
+$('form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const title = $('title').value.trim();
+  const body = $('body').value.trim();
+  const password = $('password').value;
+  const repeat = $('repeat').value;
+
+  $('error').textContent = '';
+  $('done').hidden = true;
+
+  if (!title || !body) return fail('Give the page a title and some text.');
+  if (password.length < 8) return fail('Use a password of at least 8 characters.');
+  if (password !== repeat) return fail('The two passwords are not the same.');
+
+  const button = $('create');
+  button.disabled = true;
+  button.textContent = 'Encrypting…';
+
+  try {
+    const vault = await encryptVault({ title, body }, password);
+    const page = buildPage(vault);
+    const blob = new Blob([page], { type: 'text/html' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'locked.html';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+    const kb = (blob.size / 1024).toFixed(1);
+    $('doneName').textContent = 'locked.html';
+    $('doneSize').textContent = kb + ' KB';
+    $('done').hidden = false;
+    $('body').value = '';
+    $('password').value = '';
+    $('repeat').value = '';
+  } catch (err) {
+    fail('The browser could not encrypt the page: ' + err.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Create the locked page';
+  }
+});
+</script>
+</body>
+</html>
